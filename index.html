@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MédiSud automatisé</title>
+<meta name="claude:search" content="Simulation animée d'une commande client chez MédiSud, avant et après l'automatisation du système d'information. Un jeton parcourt les étapes du processus, de la prise de commande à la facture, et des compteurs montrent les appels, les recopies et le temps administratif. À chaque losange, le visiteur répond à une question (commercial, stock, gros équipement) qui choisit le chemin.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work : démonstration pour une soutenance de cours
+   IDEA un instrument de mesure : la commande passe sur une règle graduée de stations
+   PICTURE la route de la commande, un jeton orange qui avance, stations manuelles en pointillé
+   COLOUR aluminium, encre noire, orange pour le jeton et ce qui coûte (appels, recopies)
+   TYPE Geist 500 + Geist
+   LAYOUT titre et commandes en haut, route pleine largeur, compteurs et journal dessous ; vertical sur téléphone */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#f7f7f8,#1d1f22);--ink:light-dark(#111214,#eceef0);--mute:light-dark(#5b5f66,#9aa0a8);--line:light-dark(#c9ccd1,#33363b);--or:#ff4f00;--ok:light-dark(#111214,#eceef0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+h1{font-weight:600;font-size:clamp(28px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance;max-width:24ch}
+.lead{margin:0;color:var(--mute);max-width:70ch}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:20px}
+.seg{display:inline-flex;border:1px solid var(--ink);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button,select{font:500 15px Geist,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+#go{background:var(--or);border-color:var(--or);color:#fff}
+label.sp{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:14px}
+input[type=range]{accent-color:var(--or);width:110px}
+</style>
+<header class="band"><div class="wrap">
+<h1>Automatisée, une commande MédiSud ne demande plus ni appel ni recopie</h1>
+<p class="lead">Choisissez un scénario et lancez : la commande avance dans le BPMN, couloir par couloir. À chaque passerelle (losange ×), la réponse du scénario s'affiche ; en mode Libre, c'est vous qui répondez. En mode « Avant », chaque pointillé orange est un appel, un mail ou une recopie faits à la main. La caméra suit la commande et zoome sur la tâche en cours. En mode « Après », l'ERP et le CRM en SaaS se transmettent les données tout seuls.</p>
+<div class="ctl">
+<div class="seg" role="group" aria-label="Mode"><button id="mAvant" aria-pressed="true">Avant</button><button id="mApres" aria-pressed="false">Après</button></div>
+<select id="scn" aria-label="Scénario"><option value="s1">Scénario 1 · Dr Lemoine, gants</option><option value="s2">Scénario 2 · Clinique des Tilleuls, échographe</option><option value="libre">Libre : vous répondez</option></select>
+<button id="go">Lancer</button><button id="rst">Réinitialiser</button>
+<label class="sp" for="spd">Vitesse <input id="spd" type="range" min="0.25" max="2" step="0.25" value="1"></label>
+</div>
+</div></header>
+
+<style>
+.figband{padding-top:0}
+header .wrap{max-width:1480px}
+.stage{position:relative;height:clamp(440px,66vh,680px);border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card)}
+.stage>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.zoom{position:absolute;right:12px;bottom:12px;display:flex;gap:6px;z-index:2}
+.zoom button{min-height:40px;min-width:44px;padding:0 10px;background:var(--bg)}
+.fin{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92%,440px);background:var(--bg);border:2px solid var(--ink);border-radius:18px;padding:22px;z-index:3;box-shadow:0 18px 40px rgb(0 0 0/.22);animation:pop .5s ease-out}
+@keyframes pop{from{transform:translate(-50%,-40%) scale(.9);opacity:0}}
+.fin h3{margin:6px 0 4px;font-size:24px;line-height:1.15;letter-spacing:-.01em}
+.fin .nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+.fin .nums div{background:var(--card);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--mute)}
+.fin .nums b{display:block;font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.fin .acts{display:flex;gap:8px;flex-wrap:wrap}
+.conf{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+.conf i{position:absolute;top:-12px;width:8px;height:14px;border-radius:2px;animation:fall 2.6s ease-in forwards}
+@keyframes fall{to{transform:translateY(720px) rotate(540deg);opacity:.2}}
+.fig>svg{display:block}
+.figwrap{position:relative}
+.story{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin:0 0 10px;padding:12px 16px;border-radius:12px;background:var(--ink);color:var(--bg)}
+.story b{font-weight:600;font-size:17px}
+.story span{opacity:.85;font-size:15px}
+.qb button.pick{background:var(--or);border-color:var(--or);color:#fff;transform:scale(1.04)}
+.q{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92%,380px);background:var(--bg);border:2px solid var(--or);border-radius:14px;padding:16px;box-shadow:0 8px 24px rgb(0 0 0/.18);z-index:2}
+.q p{margin:0 0 12px;font-weight:600;font-size:18px;line-height:1.3}
+.qb{display:flex;gap:10px}.qb button{flex:1}
+#qy{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+svg text{paint-order:stroke;stroke:var(--card);stroke-width:4px;font-family:Geist,system-ui,sans-serif}
+.legend{display:flex;flex-wrap:wrap;gap:18px;margin-top:10px;color:var(--mute);font-size:14px}
+.legend i{display:inline-block;width:28px;height:0;border-top:3px solid var(--ink);vertical-align:middle;margin-right:6px}
+.legend i.m{border-top:3px dashed var(--or)}
+.legend b{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--or);vertical-align:middle;margin-right:6px}
+</style>
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start;max-width:1480px;margin:0 auto}
+.side{display:grid;gap:14px}
+.cli{display:flex;gap:14px;align-items:center;background:var(--ink);color:var(--bg);border-radius:12px;padding:14px 16px}
+.cli span{display:block;font-size:14px;opacity:.8}
+.cli strong{display:block;font-size:clamp(24px,3vw,30px);font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums}
+.cli em{display:block;font-style:normal;font-size:13px;opacity:.75}
+#face{flex:none;overflow:visible}
+.f-laugh{animation:bounce .45s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
+@keyframes bounce{to{transform:translateY(-4px) rotate(-5deg)}}
+.f-angry{animation:shake .22s linear infinite;transform-box:fill-box;transform-origin:center}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-2px) rotate(-2deg)}75%{transform:translateX(2px) rotate(2deg)}}
+.puff{animation:puff 1.3s ease-out infinite;transform-box:fill-box;transform-origin:center;opacity:0}
+.puff.slow{animation-duration:2.4s}
+@keyframes puff{0%{transform:translate(0,0) scale(.4);opacity:1}100%{transform:translate(var(--dx),4px) scale(2.4);opacity:0}}
+.haha{animation:haha 1.1s ease-out infinite;opacity:0}.haha.d2{animation-delay:.55s}
+@keyframes haha{0%{opacity:0;transform:translateY(4px)}30%{opacity:1}100%{opacity:0;transform:translateY(-12px)}}
+.kpis{display:grid;gap:12px}
+.k{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.k span{display:block;color:var(--mute);font-size:14px}
+.k strong{display:block;font-weight:600;font-size:clamp(28px,4vw,40px);line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.k.hot strong{color:var(--or)}
+.log{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 16px;max-height:340px;overflow:auto}
+.log h2,.cmp h2{font-size:17px;font-weight:600;margin:10px 0}
+.log ol{margin:0;padding:0;list-style:none}
+.log li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.tag{font-size:13px;padding:1px 8px;border-radius:999px;border:1px solid var(--ink);white-space:nowrap;align-self:start}
+.tag.m{border-color:var(--or);color:var(--or)}
+.empty{color:var(--mute);font-size:15px;padding:8px 0}
+@media(max-width:1000px){.main{grid-template-columns:minmax(0,1fr)}}
+.side .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.side .k strong{font-size:clamp(24px,3vw,32px)}
+.side .log{max-height:300px}
+</style><style>
+.cmp{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 16px 16px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 4.5em;gap:4px 10px;align-items:center;padding:6px 0}
+.row .n{grid-column:1/-1}
+.row .n{font-size:15px}
+.bar{height:12px;border-radius:6px;background:var(--line);position:relative}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px}
+.bar i.a{background:var(--or)}.bar i.b{background:var(--ink)}
+.row .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:15px}
+.sub{color:var(--mute);font-size:14px}
+@media(max-width:520px){.row{grid-template-columns:minmax(0,1fr) 4.5em}.row .n{grid-column:1/-1}}
+</style><section class="band figband"><div class="main">
+<div><div class="figwrap"><div class="stage" id="fig"><svg id="s" role="img" aria-label="BPMN de la commande client, parcouru par la commande"></svg><div class="conf" id="conf"></div><div class="zoom"><button id="zo">Vue d'ensemble</button><button id="zf">Suivre</button></div><div class="fin" id="fin" hidden></div></div><div class="q" id="q" hidden><p id="qt"></p><div class="qb"><button id="qy">Oui</button><button id="qn">Non</button></div></div></div>
+<div class="legend"><span><i></i>flux automatique</span><span><i class="m"></i>flux manuel (appel, mail, recopie)</span><span><b></b>la commande</span><span>◇× passerelle (question)</span><span>roue dentée : tâche automatique · personnage orange : tâche manuelle</span><span>un couloir = un service</span></div>
+</div>
+<aside class="side"><div class="cli"><svg id="face" viewBox="-14 -26 88 92" width="82" height="86" aria-hidden="true"></svg><div><span>Côté client · <b id="mdv">Satisfait</b></span><strong id="clk">lun. 09h00</strong><em id="dly"></em></div></div><div class="kpis">
+<div class="k hot"><span>Temps administratif</span><strong id="kT">0 min</strong></div>
+<div class="k hot"><span>Appels téléphoniques</span><strong id="kA">0</strong></div>
+<div class="k hot"><span>Recopies à la main</span><strong id="kR">0</strong></div>
+<div class="k"><span>Étapes automatiques</span><strong id="kU">0</strong></div>
+</div>
+<p class="lead" style="margin-top:12px;font-size:14px">Durées indicatives par commande. Le dossier donne les 10 minutes de suivi et la journée par semaine de ressaisie ; les autres durées sont estimées.</p>
+
+<div class="log"><h2 id="logT">Journal de la commande</h2><ol id="log"></ol><p class="empty" id="emp">Appuyez sur « Lancer » pour suivre la commande.</p></div>
+
+<div class="cmp"><h2 id="cmpT">Avant et après, avec vos réponses</h2>
+<div id="cmp"></div>
+<p class="sub">Orange : processus actuel (Gescom, tableurs, téléphone, papier). Noir : processus cible avec l'ERP et le CRM en SaaS (scénario C de la recommandation).</p>
+</div>
+</aside>
+</div></section>
+
+<script>
+{
+const LANES=['Client','Commercial','Service client','Achats','Logistique','SAV','Qualité','Comptabilité'];
+const GW={com:{q:"Le client passe-t-il par un commercial ?",st:'Commercial ?',def:1},stk:{q:"Le produit est-il en stock ?",st:'En stock ?',def:1},gros:{q:"Est-ce un gros équipement à installer ?",st:'Gros équipement ?',def:0}};
+// t: type (s start, e end, g gateway, k task) c: colonne, l: couloir
+const D={
+avant:{el:{
+ S:{t:'s',c:0,l:0,n:'Le client veut commander'},
+ G1:{t:'g',c:1,l:0,g:'com'},
+ a1:{t:'k',c:2,l:0,n:'Appeler le service client',m:1,min:0,ap:1,re:0,d:"Le client appelle le service client pour passer commande."},
+ a2:{t:'k',c:2,l:1,n:'Rédiger le devis (tableur) et l\'envoyer par mail',m:1,min:15,ap:0,re:0,d:"Le commercial fait le devis dans son tableur personnel et l'envoie par mail."},
+ a3:{t:'k',c:3,l:2,n:'Saisir la commande dans Gescom',m:1,min:10,ap:0,re:1,d:"Le service client recopie la commande à la main dans Gescom."},
+ G2:{t:'g',c:4,l:2,g:'stk'},
+ a4:{t:'k',c:5,l:2,n:'Prévenir le client du délai (tél.)',m:1,min:5,ap:1,re:0,d:"Produit absent : le client est prévenu du délai par téléphone."},
+ a5:{t:'k',c:6,l:3,n:'Commander au fournisseur (mail, tél.)',m:1,min:15,ap:1,re:1,d:"Les achats saisissent la commande fournisseur, l'envoient par mail et appellent le fabricant."},
+ a6:{t:'k',c:7,l:4,n:'Préparer la commande, éditer le BL',m:1,min:3,ap:0,re:0,d:"Les préparateurs suivent la liste et éditent le bon de livraison."},
+ a7:{t:'k',c:8,l:2,n:'Renseigner le client (Gescom, entrepôt, rappel)',m:1,min:10,ap:2,re:0,d:"Le client demande où en est sa commande : Gescom, appel à l'entrepôt, rappel du client."},
+ a8:{t:'k',c:9,l:6,n:'Recopier les n° de série (tableur)',m:1,min:5,ap:0,re:1,d:"Les numéros de série sont recopiés à la main dans le tableur de traçabilité."},
+ G3:{t:'g',c:10,l:4,g:'gros'},
+ a9:{t:'k',c:11,l:4,n:'Remettre au transporteur',m:1,min:2,ap:0,re:0,d:"Le colis part ; le client n'est pas prévenu."},
+ a10:{t:'k',c:11,l:5,n:'Installer et remplir le rapport papier',m:1,min:10,ap:0,re:0,d:"Le technicien installe l'appareil ; son rapport papier est rendu le vendredi."},
+ a11:{t:'k',c:12,l:5,n:'Ressaisir le rapport (assistante)',m:1,min:20,ap:0,re:1,d:"L'assistante SAV retape le rapport, parfois illisible."},
+ a12:{t:'k',c:13,l:7,n:'Facturer à partir du BL',m:1,min:10,ap:0,re:1,d:"La facture est saisie à partir du bon de livraison et des rapports."},
+ a13:{t:'k',c:14,l:7,n:'Refaire les tableaux du mois',m:1,min:1,ap:0,re:1,d:"Les chiffres sont extraits de Gescom et refaits dans un tableur."},
+ E:{t:'e',c:15,l:7,n:'Commande livrée et facturée'}},
+ fl:[['S','G1'],['G1','a2','com',1],['G1','a1','com',0],['a1','a3'],['a2','a3'],['a3','G2'],['G2','a6','stk',1],['G2','a4','stk',0],['a4','a5'],['a5','a6'],['a6','a7'],['a7','a8'],['a8','G3'],['G3','a9','gros',0],['G3','a10','gros',1],['a10','a11'],['a11','a12'],['a9','a12'],['a12','a13'],['a13','E']]},
+apres:{el:{
+ S:{t:'s',c:0,l:0,n:'Le client veut commander'},
+ G1:{t:'g',c:1,l:0,g:'com'},
+ b1:{t:'k',c:2,l:0,n:'Commander sur le portail en ligne',m:0,min:0,ap:0,re:0,d:"Le client commande en ligne : la commande arrive directement dans l'ERP."},
+ b2:{t:'k',c:2,l:1,n:'Faire le devis dans le CRM',m:0,min:5,ap:0,re:0,d:"Devis dans le CRM partagé ; accepté, il devient une commande dans l'ERP, sans recopie."},
+ b3:{t:'k',c:3,l:2,n:'Vérifier le stock (ERP)',m:0,min:0,ap:0,re:0,d:"L'ERP vérifie le stock en direct et calcule le délai."},
+ G2:{t:'g',c:4,l:2,g:'stk'},
+ b4:{t:'k',c:5,l:3,n:'Envoyer la demande d\'achat (ERP)',m:0,min:2,ap:0,re:0,d:"Rupture : l'ERP crée la demande d'achat et l'envoie au fabricant ; les achats valident d'un clic."},
+ b5:{t:'k',c:6,l:0,n:'Recevoir l\'état et le délai (SMS)',m:0,min:0,ap:0,re:0,d:"Le client reçoit un mail ou un SMS automatique avec l'état et le délai."},
+ b6:{t:'k',c:7,l:4,n:'Préparer avec les terminaux (scan)',m:0,min:1,ap:0,re:0,d:"La liste arrive sur les terminaux ; chaque scan met à jour l'état dans l'ERP."},
+ b7:{t:'k',c:8,l:6,n:'Rattacher les n° de série (scan)',m:0,min:0,ap:0,re:0,d:"Le numéro de série scanné est rattaché au client automatiquement."},
+ G3:{t:'g',c:9,l:4,g:'gros'},
+ b8:{t:'k',c:10,l:4,n:'Remettre au transporteur, suivi envoyé',m:0,min:0,ap:0,re:0,d:"Le colis part ; le numéro de suivi est envoyé au client automatiquement."},
+ b9:{t:'k',c:10,l:5,n:'Installer, rapport sur mobile',m:0,min:5,ap:0,re:0,d:"Le technicien remplit et fait signer le rapport sur son téléphone ; il arrive dans l'ERP."},
+ b10:{t:'k',c:11,l:7,n:'Facture automatique',m:0,min:0,ap:0,re:0,d:"La facture est créée et envoyée automatiquement, les relances aussi."},
+ b11:{t:'k',c:12,l:7,n:'Tableaux de bord à jour',m:0,min:0,ap:0,re:0,d:"Les tableaux de bord de la direction se mettent à jour chaque nuit."},
+ E:{t:'e',c:13,l:7,n:'Commande livrée et facturée'}},
+ fl:[['S','G1'],['G1','b2','com',1],['G1','b1','com',0],['b1','b3'],['b2','b3'],['b3','G2'],['G2','b5','stk',1],['G2','b4','stk',0],['b4','b5'],['b5','b6'],['b6','b7'],['b7','G3'],['G3','b8','gros',0],['G3','b9','gros',1],['b8','b10'],['b9','b10'],['b10','b11'],['b11','E']]}};
+const EX={
+a1:{w:5,md:-5,who:'@',say:"Allô ? Je voudrais passer commande, vous notez ?"},
+a2:{w:240,md:0,who:'Le commercial',say:"Je fais le devis sur mon portable et je l'envoie par mail ce soir."},
+a3:{w:120,md:0,who:'Nadia, service client',say:"Encore un mail à recopier dans Gescom…"},
+a4:{w:30,md:-10,who:'Nadia, service client',say:"Désolée, le produit manque. Je vous rappelle pour le délai."},
+a5:{w:60480,md:-5,who:'Sophie, achats',say:"Je renvoie le fichier au fabricant par mail. Six semaines de délai."},
+a6:{w:1440,md:0,who:'Un préparateur',say:"J'ai la liste du jour : je prépare et j'imprime le bon."},
+a7:{w:60,md:-20,who:'Nadia, service client',say:"Je regarde Gescom, j'appelle l'entrepôt, puis je vous rappelle."},
+a8:{w:0,md:0,who:'Anne, qualité',say:"Je recopie les numéros de série dans mon tableur."},
+a9:{w:1440,md:-10,who:'Karim, logistique',say:"Parti avec le transporteur. Le client ? Pas prévenu."},
+a10:{w:5760,md:0,who:'Le technicien',say:"Installé ! Je remplis mon rapport papier, je le rends vendredi."},
+a11:{w:1440,md:0,who:"L'assistante SAV",say:"Une journée par semaine à taper ce qui est déjà écrit."},
+a12:{w:2880,md:-5,who:'Martine, comptabilité',say:"Je saisis la facture à partir du bon de livraison."},
+a13:{w:0,md:0,who:'La contrôleuse de gestion',say:"Trois jours par mois à refaire les mêmes tableaux."},
+b1:{w:2,md:10,who:'@',say:"Commande passée en ligne, en deux minutes."},
+b2:{w:30,md:10,who:'Le commercial',say:"Devis accepté : la commande est déjà dans l'ERP."},
+b3:{w:0,md:0,who:'ERP',say:"Stock vérifié, délai calculé."},
+b4:{w:60480,md:0,who:'ERP',say:"Rupture : demande d'achat envoyée au fabricant. Six semaines de délai."},
+b5:{w:0,md:15,who:'@',say:"SMS reçu : je connais l'état et le délai de ma commande."},
+b6:{w:240,md:0,who:'Un préparateur',say:"Bip ! Chaque scan met la commande à jour."},
+b7:{w:0,md:0,who:'Anne, qualité',say:"Numéro de série rattaché au client, sans rien taper."},
+b8:{w:1440,md:10,who:'@',say:"Le numéro de suivi est arrivé par mail."},
+b9:{w:1440,md:10,who:'Le technicien',say:"Rapport signé sur mon téléphone, il part tout de suite."},
+b10:{w:0,md:5,who:'Martine, comptabilité',say:"La facture est partie toute seule."},
+b11:{w:0,md:0,who:'Claire Vasseur, direction',say:"Mes chiffres sont à jour ce matin."}};
+for(const m in D)for(const id in D[m].el)if(EX[id])Object.assign(D[m].el[id],EX[id]);
+const JOURS=['lun.','mar.','mer.','jeu.','ven.','sam.','dim.'];
+const fmt=t=>{const a=540+t,d=Math.floor(a/1440),hh=Math.floor(a%1440/60),mm=a%60;return (d<7?JOURS[d]:'sem. '+(Math.floor(d/7)+1)+' '+JOURS[d%7])+' '+String(hh).padStart(2,'0')+'h'+String(mm).padStart(2,'0')};
+const dur=t=>t<60?t+' min':t<1440?Math.round(t/60)+' h':Math.round(t/1440*10)/10+' jours';
+let tclk=0,mood=60;
+const $=id=>document.getElementById(id);
+const s=$('s'),fig=$('fig');
+const LW=104,CW=134,LH=88,TW=118,TH=60;
+const TINT=['#ffe9dc','#fff3d6','#e6f0ff','#efe6ff','#e3f5ec','#ffe3e8','#e8f4f6','#f1efe9'];
+const SCN={
+ s1:{c:"Dr Lemoine",t:"Scénario 1 · Le cabinet du Dr Lemoine",r:"Un médecin d'Albi commande 20 boîtes de gants à son commercial. Le produit est en stock, la commande part en colis.",a:{com:1,stk:1,gros:0}},
+ s2:{c:"Clinique des Tilleuls",t:"Scénario 2 · La clinique des Tilleuls",r:"Une clinique de Montauban appelle pour un échographe. Il est en rupture (fabricant allemand) et doit être installé par un technicien.",a:{com:0,stk:0,gros:1}},
+ libre:{c:"Le client",t:"Libre",r:"C'est vous qui répondez aux questions des passerelles.",a:null}};
+let scnK='s1';
+let mode='avant',ans={},prev={},cur='S',seg=null,segL=0,pos=0,playing=false,last=0,pause=0,wait=false,ended=false,follow=true,seen=new Set(['S']),taken=new Set(),trail=[],tot={min:0,ap:0,re:0,au:0},cam=null,clock=0;
+const M=()=>D[mode];
+const size=()=>{const el=M().el,cols=Math.max(...Object.values(el).map(e=>e.c))+1;return [LW+cols*CW+20,LANES.length*LH]};
+const ctr=id=>{const e=M().el[id];return [LW+e.c*CW+CW/2,e.l*LH+LH/2]};
+const half=id=>{const t=M().el[id].t;return t==='k'?TW/2:t==='g'?20:16};
+function route(a,b){const [x1,y1]=ctr(a),[x2,y2]=ctr(b);
+  if(y1===y2)return [[x1+half(a),y1],[x2-half(b),y2]];
+  if(M().el[a].t==='g')return [[x1,y1+(y2>y1?20:-20)],[x1,y2],[x2-half(b),y2]];
+  const mx=x2-CW/2+8;return [[x1+half(a),y1],[mx,y1],[mx,y2],[x2-half(b),y2]];}
+const plen=p=>p.slice(1).reduce((t,q,i)=>t+Math.hypot(q[0]-p[i][0],q[1]-p[i][1]),0);
+function at(p,d){for(let i=1;i<p.length;i++){const L=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);if(d<=L){const f=L?d/L:0;return [p[i-1][0]+(p[i][0]-p[i-1][0])*f,p[i-1][1]+(p[i][1]-p[i-1][1])*f]}d-=L}return p[p.length-1]}
+const nxt=(id,a)=>{const f=M().fl.filter(x=>x[0]===id);return (f.find(x=>!x[2]||a[x[2]]===x[3])||[])[1]};
+const live=f=>!f[2]||!(f[2] in ans)||ans[f[2]]===f[3];
+function wrap(t,n){const w=t.split(' '),L=[];let l='';for(const x of w){if((l+' '+x).trim().length>n){L.push(l.trim());l=x}else l+=' '+x}L.push(l.trim());return L}
+function isDim(id){return M().fl.some(f=>f[1]===id&&f[2]&&(f[2] in ans)&&ans[f[2]]!==f[3])&&!seen.has(id)}
+function tokenXY(){if(seg)return at(seg,pos*segL);return ctr(cur)}
+function target(){
+  const [Wd,Hd]=size(),cw=fig.clientWidth,ch=fig.clientHeight,ar=ch/cw;
+  const fitW=Math.max(Wd,Hd/ar)+20;
+  if(!follow||ended||(!playing&&cur==='S'&&!seg))return {x:(Wd-fitW)/2,y:(Hd-fitW*ar)/2,w:fitW};
+  let w=Math.min(fitW,Math.max(cw/1.25,620));const h=w*ar,[tx,ty]=tokenXY();
+  let x=tx-w*0.42,y=ty-h/2;
+  x=Math.max(-10,Math.min(x,Wd-w+10));y=h>Hd?(Hd-h)/2:Math.max(-10,Math.min(y,Hd-h+10));return {x,y,w};
+}
+function draw(){
+  const [Wd,Hd]=size(),cw=fig.clientWidth||800,ch=fig.clientHeight||500,ar=ch/cw,el=M().el,man=mode==='avant';
+  const tg=target();if(!cam)cam={...tg};
+  const k=0.09;cam.x+=(tg.x-cam.x)*k;cam.y+=(tg.y-cam.y)*k;cam.w+=(tg.w-cam.w)*k;const vh=cam.w*ar,sc=cam.w/cw;
+  s.setAttribute('viewBox',`${cam.x} ${cam.y} ${cam.w} ${vh}`);
+  const accent=man?'var(--or)':'currentColor';
+  let h=`<defs><pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="currentColor" opacity=".13"/></pattern><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto"><path d="M0 0L10 5L0 10z" fill="${man?'#ff4f00':'context-stroke'}"/></marker></defs>`;
+  h+=`<rect x="${cam.x-50}" y="${cam.y-50}" width="${cam.w+100}" height="${vh+100}" fill="var(--card)"/>`;
+  LANES.forEach((n,i)=>{h+=`<rect x="0" y="${i*LH}" width="${Wd}" height="${LH}" fill="${TINT[i]}" opacity="${i%2?.38:.22}"/><line x1="0" x2="${Wd}" y1="${(i+1)*LH}" y2="${(i+1)*LH}" stroke="var(--line)"/>`;});
+  h+=`<rect x="0" y="0" width="${Wd}" height="${Hd}" fill="url(#dots)"/><rect x=".5" y=".5" width="${Wd-1}" height="${Hd-1}" fill="none" stroke="currentColor" stroke-opacity=".35" rx="6"/>`;
+  for(const f of M().fl){const p=route(f[0],f[1]),on=taken.has(f[0]+'>'+f[1]),dim=!live(f);
+    h+=`<polyline points="${p.map(q=>q.join(',')).join(' ')}" fill="none" stroke="${man?'var(--or)':'currentColor'}" stroke-width="${on?3.4:1.8}" ${man?'stroke-dasharray="7 6"':''} stroke-linejoin="round" opacity="${dim?.14:on?1:.45}" marker-end="url(#ar)"/>`;
+    if(f[2]){const q=p[0],v=p[1][0]===p[0][0];h+=`<text x="${q[0]+(v?6:4)}" y="${q[1]+(v?16:-6)}" font-size="12" font-weight="600" fill="currentColor" opacity="${dim?.3:1}">${f[3]?'Oui':'Non'}</text>`;}}
+  for(const [id,e] of Object.entries(el)){const [x,y]=ctr(id),vis=seen.has(id),here=id===cur&&!seg,op=isDim(id)?.25:1;
+    if(e.t==='s'||e.t==='e'){const end=e.t==='e',win=end&&ended;
+      if(win){const r=16+((clock/18)%22);h+=`<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#1a9e55" stroke-width="3" opacity="${1-(r-16)/22}"/>`;}
+      h+=`<circle cx="${x}" cy="${y}" r="17" fill="${win?'#1a9e55':'var(--card)'}" stroke="${win?'#1a9e55':'currentColor'}" stroke-width="${end?5:2}" opacity="${op}"/>`;
+      if(win)h+=`<path d="M${x-7} ${y} l5 5 l9 -10" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+      h+=`<text x="${x}" y="${y+33}" text-anchor="middle" font-size="11" font-weight="${win?700:400}" fill="${win?'#1a9e55':'currentColor'}">${wrap(e.n,16).map((l,i)=>`<tspan x="${x}" dy="${i?13:0}">${l}</tspan>`).join('')}</text>`;}
+    else if(e.t==='g'){h+=`<polygon points="${x},${y-21} ${x+21},${y} ${x},${y+21} ${x-21},${y}" fill="${here?'var(--or)':vis?'currentColor':'var(--card)'}" stroke="currentColor" stroke-width="2"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="15" font-weight="700" fill="${vis||here?'var(--card)':'currentColor'}" style="stroke:none">×</text><text x="${x}" y="${y-28}" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">${GW[e.g].st}</text>`;}
+    else{const col=e.m?'var(--or)':'currentColor',fill=vis?(e.m?'color-mix(in srgb,var(--or) 20%,var(--card))':'color-mix(in srgb,currentColor 13%,var(--card))'):'var(--card)';
+      h+=`<g opacity="${op}"><rect x="${x-TW/2+3}" y="${y-TH/2+4}" width="${TW}" height="${TH}" rx="10" fill="currentColor" opacity=".08"/><rect x="${x-TW/2}" y="${y-TH/2}" width="${TW}" height="${TH}" rx="10" fill="${fill}" stroke="${col}" stroke-width="${here?3.5:1.8}"/>`;
+      h+=e.m?`<g fill="none" stroke="var(--or)" stroke-width="1.6"><circle cx="${x-TW/2+11}" cy="${y-TH/2+9}" r="3"/><path d="M${x-TW/2+5} ${y-TH/2+19} q6 -8 12 0"/></g>`:`<circle cx="${x-TW/2+11}" cy="${y-TH/2+11}" r="5" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="2 1.6"/>`;
+      if(vis&&!here)h+=`<circle cx="${x+TW/2-9}" cy="${y-TH/2+9}" r="6" fill="${e.m?'var(--or)':'currentColor'}"/><path d="M${x+TW/2-12} ${y-TH/2+9} l2 2.5 l4 -4.5" fill="none" stroke="var(--card)" stroke-width="1.8"/>`;
+      const L=wrap(e.n,19).slice(0,3);h+=`<text x="${x+4}" y="${y-(L.length-1)*7+4}" text-anchor="middle" font-size="11.5" fill="currentColor" style="stroke:none">${L.map((l,i)=>`<tspan x="${x+5}" dy="${i?14:0}">${l}</tspan>`).join('')}</text></g>`;}}
+  if(!ended){const [tx,ty]=tokenXY();trail.push([tx,ty]);if(trail.length>9)trail.shift();
+    trail.forEach((q,i)=>{h+=`<circle cx="${q[0]}" cy="${q[1]}" r="${2+i*0.6}" fill="var(--or)" opacity="${i/18}"/>`;});
+    const ox=seg?0:(M().el[cur].t==='k'?TW/2-8:0),oy=seg?0:(M().el[cur].t==='k'?-(TH/2-8):0),pul=here=>0;
+    h+=`<circle cx="${tx+ox}" cy="${ty+oy}" r="${13+Math.sin(clock/9)*2}" fill="var(--or)" opacity=".18"/><circle cx="${tx+ox}" cy="${ty+oy}" r="8" fill="var(--or)" stroke="var(--card)" stroke-width="3"/>`;}
+  if(!seg&&!ended&&cur&&M().el[cur].say&&seen.has(cur)&&M().el[cur].t==='k'){const e=M().el[cur],[bx,by]=ctr(cur),who=e.who==='@'?SCN[scnK].c:e.who,L=wrap(e.say,30),bw=230,bh=30+L.length*15,down=e.l===0,yy=down?by+TH/2+14:by-TH/2-14-bh,xx=Math.min(Math.max(bx-bw/2,cam.x+LW*Math.min(sc,1.4)+6),cam.x+cam.w-bw-8);
+    h+=`<g><rect x="${xx+3}" y="${yy+4}" width="${bw}" height="${bh}" rx="12" fill="currentColor" opacity=".12"/><rect x="${xx}" y="${yy}" width="${bw}" height="${bh}" rx="12" fill="var(--bg)" stroke="${man?'var(--or)':'currentColor'}" stroke-width="2"/><path d="M${bx-8} ${down?yy:yy+bh} L${bx} ${down?yy-10:yy+bh+10} L${bx+8} ${down?yy:yy+bh}" fill="var(--bg)" stroke="${man?'var(--or)':'currentColor'}" stroke-width="2"/><rect x="${bx-7}" y="${down?yy-1:yy+bh-3}" width="14" height="4" fill="var(--bg)"/><text x="${xx+12}" y="${yy+19}" font-size="11.5" font-weight="700" fill="${man?'#ff4f00':'currentColor'}" style="stroke:none">${who}</text><text x="${xx+12}" y="${yy+36}" font-size="12.5" fill="currentColor" style="stroke:none">${L.map((l,i)=>`<tspan x="${xx+12}" dy="${i?15:0}">${i===0?'« ':''}${l}${i===L.length-1?' »':''}</tspan>`).join('')}</text></g>`;}
+  const lw=LW*Math.min(sc,1.4);
+  h+=`<g>${LANES.map((n,i)=>{const y=i*LH;return `<rect x="${cam.x}" y="${y}" width="${lw-6*sc}" height="${LH}" fill="${TINT[i]}"/><rect x="${cam.x}" y="${y}" width="${lw-6*sc}" height="${LH}" fill="var(--card)" opacity=".35"/><line x1="${cam.x}" x2="${cam.x+lw-6*sc}" y1="${y+LH}" y2="${y+LH}" stroke="var(--line)"/><text x="${cam.x+(lw-6*sc)/2}" y="${y+LH/2+4*sc}" text-anchor="middle" font-size="${12.5*Math.min(sc,1.4)}" font-weight="600" fill="#1d1f22" style="stroke:none">${n}</text>`}).join('')}</g>`;
+  s.innerHTML=h;s.style.color=getComputedStyle(document.body).color;
+}
+function faceSVG(m){
+  const c=m>70?'#1a9e55':m>55?'#2bb56b':m>35?'#e8a400':'#d9361e',mood=m>70?'laugh':m>55?'smile':m>35?'annoyed':'angry';
+  let g=`<g class="f-${mood}"><circle cx="30" cy="32" r="27" fill="${c}"/>`;
+  if(mood==='laugh')g+=`<path d="M16 27 q5 -7 10 0 M34 27 q5 -7 10 0" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><path d="M15 40 Q30 60 45 40 Z" fill="#fff"/><path d="M22 47 Q30 52 38 47" fill="#ff8a8a"/>`;
+  else if(mood==='smile')g+=`<circle cx="21" cy="26" r="3.3" fill="#fff"/><circle cx="39" cy="26" r="3.3" fill="#fff"/><path d="M18 41 Q30 51 42 41" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>`;
+  else if(mood==='annoyed')g+=`<path d="M15 19 L26 22 M45 19 L34 22" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="21" cy="27" r="3" fill="#fff"/><circle cx="39" cy="27" r="3" fill="#fff"/><path d="M20 46 L40 46" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>`;
+  else g+=`<path d="M14 16 L27 23 M46 16 L33 23" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/><circle cx="21" cy="28" r="3" fill="#fff"/><circle cx="39" cy="28" r="3" fill="#fff"/><path d="M18 50 Q30 39 42 50" fill="none" stroke="#fff" stroke-width="3.8" stroke-linecap="round"/>`;
+  g+=`<circle cx="27" cy="37" r="${mood==='angry'?2.4:1.7}" fill="#000" opacity=".4"/><circle cx="33" cy="37" r="${mood==='angry'?2.4:1.7}" fill="#000" opacity=".4"/></g>`;
+  if(mood==='angry'||mood==='annoyed'){const n=mood==='angry'?3:1;for(let i=0;i<n;i++)for(const [x,dx] of [[25,-24],[35,24]])g+=`<circle class="puff${mood==='annoyed'?' slow':''}" cx="${x}" cy="37" r="3.5" fill="#d7dadf" style="--dx:${dx}px;animation-delay:${i*0.45}s"/>`;}
+  if(mood==='laugh')g+=`<text class="haha" x="44" y="4" font-size="12" font-weight="700" fill="#9be7b9" style="stroke:none">ha ha !</text><text class="haha d2" x="-10" y="10" font-size="10" font-weight="700" fill="#9be7b9" style="stroke:none">hi hi</text>`;
+  return g;}
+function kpi(){$('clk').textContent=fmt(tclk);$('dly').textContent=tclk?'Délai depuis la commande : '+dur(tclk):'Commande passée lundi à 9h00';
+  $('face').innerHTML=faceSVG(mood);$('mdv').textContent=mood>70?'Ravi, il rit':mood>55?'Satisfait':mood>35?'Agacé':'Furieux';
+  $('kT').textContent=tot.min+' min';$('kA').textContent=tot.ap;$('kR').textContent=tot.re;$('kU').textContent=tot.au;}
+function logLine(tag,txt,m){$('emp').style.display='none';
+  const li=document.createElement('li'),t=document.createElement('span'),d=document.createElement('span');
+  t.className='tag'+(m?' m':'');t.textContent=tag;d.textContent=txt;li.append(t,d);$('log').append(li);
+  const bx=$('log').parentElement;bx.scrollTop=bx.scrollHeight;}
+function ask(k){wait=true;$('qt').textContent=GW[k].q;$('q').hidden=false;$('qy').classList.remove('pick');$('qn').classList.remove('pick');
+  const done=v=>{if(!wait)return;ans[k]=v;prev={...ans};$('q').hidden=true;wait=false;logLine('Question',GW[k].q+' '+(v?'Oui.':'Non.'),0);cmp();go();};
+  $('qy').onclick=()=>done(1);$('qn').onclick=()=>done(0);
+  const pre=SCN[scnK].a;
+  if(pre){const v=pre[k];setTimeout(()=>{$(v?'qy':'qn').classList.add('pick')},500/+$('spd').value);setTimeout(()=>{if(playing)done(v);else{const w=setInterval(()=>{if(playing){clearInterval(w);done(v)}},200)}},1500/+$('spd').value);}
+  else $('qy').focus({preventScroll:true});}
+function go(){const n=nxt(cur,ans);if(!n){finish();return}seg=route(cur,n);segL=plen(seg);pos=0;seg.to=n;}
+function arrive(id){if(seg)taken.add(cur+'>'+id);cur=id;seg=null;seen.add(id);const e=M().el[id];
+  if(e.t==='g'){ask(e.g);return}
+  if(e.t==='e'){logLine('Fin',e.n+'.',0);finish();return}
+  tot.min+=e.min;tot.ap+=e.ap;tot.re+=e.re;tot.au+=e.m?0:1;tclk+=e.w||0;mood=Math.max(5,Math.min(100,mood+(e.md||0)));kpi();logLine(LANES[e.l],e.d+(e.min?' ('+e.min+' min)':''),e.m);pause=e.say?2200:1000;}
+function loop(ts){const dt=Math.min(ts-(last||ts),60);last=ts;clock++;
+  if(playing&&!wait){const sp=+$('spd').value;
+    if(pause>0){pause-=dt*sp;if(pause<=0)go();}
+    else if(seg){pos+=dt*sp/800;if(pos>=1)arrive(seg.to);}}
+  draw();requestAnimationFrame(loop);}
+function confetti(){const c=$('conf'),cols=['#ff4f00','#1a9e55','#3b6cff','#ffc400','#111'];c.innerHTML='';
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  for(let i=0;i<60;i++){const e=document.createElement('i');e.style.left=Math.random()*100+'%';e.style.background=cols[i%5];e.style.animationDelay=(Math.random()*.8)+'s';e.style.transform=`rotate(${Math.random()*180}deg)`;c.append(e);}
+  setTimeout(()=>{c.innerHTML=''},4000);}
+function finish(){playing=false;seg=null;ended=true;$('go').textContent='Relancer';
+  const f=$('fin');f.innerHTML='';const svg='<svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="21" fill="#1a9e55"/><path d="M13 22l6 6 12-13" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const box=document.createElement('div');box.style.cssText='display:flex;align-items:center;gap:14px';box.innerHTML=svg+`<svg viewBox="-14 -26 88 92" width="88" height="92" style="overflow:visible" aria-hidden="true">${faceSVG(mood)}</svg>`;
+  const h3=document.createElement('h3');h3.textContent='Commande livrée et facturée';const who=document.createElement('p');who.style.cssText='margin:0 0 4px;font-weight:600';who.textContent=SCN[scnK].t;
+  const p=document.createElement('p');p.style.margin='0';p.style.color='var(--mute)';p.textContent=(mode==='avant'?'Processus actuel : tout a été fait à la main.':'Processus automatisé : les outils se sont transmis les données.')+' '+tot.min+' min de travail administratif, '+tot.re+' recopie'+(tot.re>1?'s':'')+'.';
+  const n=document.createElement('div');n.className='nums';
+  [['Livré en',dur(tclk)],['Appels',tot.ap],['Humeur',$('mdv').textContent]].forEach(([a,b])=>{const d=document.createElement('div');const B=document.createElement('b');B.textContent=b;d.append(B,document.createTextNode(a));n.append(d)});
+  const acts=document.createElement('div');acts.className='acts';
+  const b1=document.createElement('button');b1.textContent=mode==='avant'?'Voir la même commande après':'Revoir la commande avant';b1.style.cssText='background:var(--or);border-color:var(--or);color:#fff';b1.onclick=()=>{setMode(mode==='avant'?'apres':'avant');start();};
+  const b2=document.createElement('button');b2.textContent='Fermer';b2.onclick=()=>{f.hidden=true};
+  acts.append(b1,b2);f.append(box,h3,who,p,n,acts);f.hidden=false;confetti();}
+function reset(){playing=false;wait=false;ended=false;$('q').hidden=true;$('fin').hidden=true;cur='S';seg=null;pos=0;pause=0;ans={};seen=new Set(['S']);taken=new Set();trail=[];tot={min:0,ap:0,re:0,au:0};tclk=0;mood=60;
+  $('log').innerHTML='';$('emp').style.display='';$('go').textContent='Lancer';$('logT').textContent='Journal de la commande · '+(mode==='avant'?'avant':'après');kpi();cmp();}
+function start(){if(wait)return;
+  if(playing){playing=false;$('go').textContent='Reprendre';return}
+  if(ended)reset();follow=true;playing=true;$('go').textContent='Pause';
+  if(!seg&&pause<=0){if(cur==='S')go();}}
+function sum(m){const a={};for(const k in GW)a[k]=k in ans?ans[k]:k in prev?prev[k]:GW[k].def;
+  const el=D[m].el;let id='S',t={min:0,ap:0,re:0,au:0},g=0;
+  const nx=i=>{const f=D[m].fl.filter(x=>x[0]===i);return (f.find(x=>!x[2]||a[x[2]]===x[3])||[])[1]};
+  while(id&&id!=='E'&&g++<50){const e=el[id];if(e.t==='k'){t.min+=e.min;t.ap+=e.ap;t.re+=e.re;t.au+=e.m?0:1}id=nx(id)}return [t,a]}
+function cmp(){const [a,f]=sum('avant'),[b]=sum('apres');
+  const rows=[['Temps administratif','min'],['Appels','ap'],['Recopies à la main','re'],['Étapes automatiques','au']];
+  $('cmpT').textContent='Avant et après · '+(f.com?'avec commercial':'sans commercial')+', '+(f.stk?'en stock':'rupture de stock')+', '+(f.gros?'gros équipement':'colis');
+  $('cmp').innerHTML=rows.map(([n,k])=>{const mx=Math.max(a[k],b[k],1),u=k==='min'?' min':'';
+    return `<div class="row"><span class="n">${n}</span><div><div class="bar"><i class="a" style="width:${a[k]/mx*100}%"></i></div><div class="bar" style="margin-top:6px"><i class="b" style="width:${b[k]/mx*100}%"></i></div></div><span class="v">${a[k]}${u}<br>${b[k]}${u}</span></div>`}).join('');}
+function setMode(m){mode=m;cam=null;$('mAvant').setAttribute('aria-pressed',m==='avant');$('mApres').setAttribute('aria-pressed',m==='apres');reset();}
+$('mAvant').onclick=()=>setMode('avant');$('mApres').onclick=()=>setMode('apres');
+$('go').onclick=start;$('rst').onclick=reset;
+$('scn').onchange=e=>{scnK=e.target.value;prev=SCN[scnK].a?{...SCN[scnK].a}:{};reset();};
+prev={...SCN.s1.a};
+$('zo').onclick=()=>{follow=false};$('zf').onclick=()=>{follow=true};
+reset();
+requestAnimationFrame(loop);
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches)setTimeout(start,700);
+}
+</script>
+
+
+</body>
+</html>
